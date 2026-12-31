@@ -983,15 +983,37 @@
         container.innerHTML = `<p class="text-[10px] text-mauve italic">No variants added yet. Click "+ Add Shade".</p>`;
         return;
       }
-      container.innerHTML = window.adminVariantsList.map((v, idx) => `
+      container.innerHTML = window.adminVariantsList.map((v, idx) => {
+        const safeHex = /^#[0-9a-fA-F]{3,8}$/.test(v.hex || '') ? v.hex : '#B76E79';
+        return `
         <div class="flex items-center space-x-1.5 bg-ivory p-1.5 rounded border border-roseBorder text-xs">
-          <input type="color" value="${v.hex || '#B76E79'}" onchange="updateAdminVariantData(${idx}, 'hex', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 p-0 bg-transparent flex-shrink-0">
-          <input type="text" placeholder="Shade Name" value="${v.name || ''}" oninput="updateAdminVariantData(${idx}, 'name', this.value)" class="flex-1 p-1 border rounded text-[11px]">
-          <input type="number" placeholder="Stock" min="0" value="${v.stock ?? 0}" oninput="updateAdminVariantData(${idx}, 'stock', this.value)" class="w-14 p-1 border rounded text-[11px] text-center">
+          <input type="color" value="${window.escapeHtml(safeHex)}" onchange="updateAdminVariantData(${idx}, 'hex', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 p-0 bg-transparent flex-shrink-0">
+          <input type="text" placeholder="Shade Name" value="${window.escapeHtml(v.name || '')}" oninput="updateAdminVariantData(${idx}, 'name', this.value)" class="flex-1 p-1 border rounded text-[11px]">
+          <input type="number" placeholder="Stock" min="0" value="${Number(v.stock) || 0}" oninput="updateAdminVariantData(${idx}, 'stock', this.value)" class="w-14 p-1 border rounded text-[11px] text-center">
           <button type="button" onclick="removeAdminVariantRow(${idx})" class="w-5 h-5 bg-red-100 text-red-600 rounded flex items-center justify-center text-[11px] font-bold hover:bg-red-200 flex-shrink-0">&times;</button>
         </div>
-      `).join('');
+      `;
+      }).join('');
     };
+
+    window.escapeHtml = function(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    };
+
+    window.sanitizeUrl = function(url) {
+      if (!url) return '';
+      const trimmed = String(url).trim();
+      return /^https?:\/\//i.test(trimmed) ? trimmed : '';
+    };
+
+    function escapeReviewHtml(str) {
+      return window.escapeHtml(str);
+    }
 
     window.toggleBodyScroll = function(lock) {
       document.body.style.overflow = lock ? 'hidden' : '';
@@ -1014,7 +1036,7 @@
       if (type === 'error') bg = 'bg-rose-600 text-white';
 
       toast.className = `toast-item ${bg} px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg flex items-center justify-between pointer-events-auto`;
-      toast.innerHTML = `<span>${msg}</span><button onclick="this.parentElement.remove()" class="ml-3 font-bold">&times;</button>`;
+      toast.innerHTML = `<span>${window.escapeHtml(msg)}</span><button onclick="this.parentElement.remove()" class="ml-3 font-bold">&times;</button>`;
       
       container.appendChild(toast);
       setTimeout(() => {
@@ -1124,15 +1146,17 @@
       const heroImg = document.getElementById('home-hero-img');
       const heroSlogan = document.getElementById('home-hero-slogan');
       if (heroImg) {
-        heroImg.src = window.appState.heroImageUrl || "https://images.unsplash.com/photo-1615397323356-0272b126ceba?auto=format&fit=crop&q=80&w=600";
+        const safeHeroUrl = window.sanitizeUrl(window.appState.heroImageUrl);
+        heroImg.src = safeHeroUrl || "https://images.unsplash.com/photo-1615397323356-0272b126ceba?auto=format&fit=crop&q=80&w=600";
       }
       if (heroSlogan) {
         heroSlogan.innerText = window.appState.heroSlogan || "Elevate Your Everyday Glow.";
       }
 
       const logoContainer = document.getElementById('header-logo-container');
-      if (window.appState.logoUrl) {
-        logoContainer.innerHTML = `<img src="${window.appState.logoUrl}" alt="KinQoon Logo" class="h-10 object-contain mx-auto" onerror="window.handleLogoError()">`;
+      const safeLogoUrl = window.sanitizeUrl(window.appState.logoUrl);
+      if (safeLogoUrl) {
+        logoContainer.innerHTML = `<img src="${window.escapeHtml(safeLogoUrl)}" alt="KinQoon Logo" class="h-10 object-contain mx-auto" onerror="window.handleLogoError()">`;
       } else {
         logoContainer.innerHTML = `<h1 class="font-serif text-3xl font-bold text-deepRose tracking-tight">KinQoon</h1>`;
       }
@@ -1143,10 +1167,12 @@
 
       const tgGroupBtn = document.getElementById('header-telegram-group-btn');
       if (tgGroupBtn) {
-        if (window.appState.telegramGroupLink && window.appState.telegramGroupLink.trim() !== '') {
-          tgGroupBtn.href = window.appState.telegramGroupLink;
+        const safeTgLink = window.sanitizeUrl(window.appState.telegramGroupLink);
+        if (safeTgLink) {
+          tgGroupBtn.href = safeTgLink;
           tgGroupBtn.classList.remove('hidden');
         } else {
+          tgGroupBtn.removeAttribute('href');
           tgGroupBtn.classList.add('hidden');
         }
       }
@@ -1189,8 +1215,8 @@
       } else {
         faqContainer.innerHTML = window.appState.faqs.map(faq => `
           <div class="bg-blush p-3.5 rounded-xl border border-roseBorder">
-            <strong class="text-deepRose block mb-1 font-semibold">${faq.q}</strong>
-            <p class="text-mauve">${faq.a}</p>
+            <strong class="text-deepRose block mb-1 font-semibold">${window.escapeHtml(faq.q)}</strong>
+            <p class="text-mauve">${window.escapeHtml(faq.a)}</p>
           </div>
         `).join('');
       }
@@ -1324,7 +1350,7 @@
       }
       container.innerHTML = locations.map((loc, idx) => `
         <div class="flex justify-between items-center p-2 bg-ivory border border-roseBorder rounded-xl text-xs">
-          <span class="font-medium text-cocoa">${loc}</span>
+          <span class="font-medium text-cocoa">${window.escapeHtml(loc)}</span>
           <button onclick="deletePickupLocation(${idx})" class="p-1 text-red-600 hover:text-red-700"><i class="fa-solid fa-trash"></i></button>
         </div>
       `).join('');
@@ -1359,7 +1385,7 @@
       } else {
         // Requirement 1: Match exact string values stored in window.appState.pickupLocations
         select.innerHTML = `<option value="">Select Pickup Location *</option>` +
-          locations.map(loc => `<option value="${loc}">${loc}</option>`).join('');
+          locations.map(loc => `<option value="${window.escapeHtml(loc)}">${window.escapeHtml(loc)}</option>`).join('');
       }
     }
 
@@ -1371,10 +1397,10 @@
         const isNewTab = (cat === 'NEW!');
         const isActive = (window.appState.activeCategory === cat);
         const iconColor = isActive ? 'text-petal' : 'text-rosegold';
-        const labelText = isNewTab ? `<i class="fa-solid fa-wand-magic-sparkles mr-1 ${iconColor}"></i>NEW!` : cat;
+        const labelText = isNewTab ? `<i class="fa-solid fa-wand-magic-sparkles mr-1 ${iconColor}"></i>NEW!` : window.escapeHtml(cat);
 
         return `
-        <button onclick="setCategory('${cat}')" 
+        <button data-cat="${window.escapeHtml(cat)}" onclick="setCategory(this.dataset.cat)" 
           class="px-4 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all flex items-center justify-center
           ${isActive ? 'bg-dustyRose text-white shadow-sm font-semibold border border-dustyRose' : 'bg-petal text-cocoa border border-roseBorder hover:bg-deepRose hover:text-white'}">
           ${labelText}
@@ -1416,15 +1442,17 @@
           .reduce((sum, k) => sum + window.appState.cart[k], 0);
 
         const isSoldOut = (item.stock <= 0);
-        const thumbUrl = getProductThumbnail(item);
+        const safeThumbUrl = window.escapeHtml(window.sanitizeUrl(getProductThumbnail(item)));
+        const safeItemId = window.escapeHtml(item.id);
+        const safeItemName = window.escapeHtml(item.name);
 
         let stockBadgeHTML = '';
         if (isSoldOut) {
           stockBadgeHTML = `<span class="bg-red-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase">Sold Out</span>`;
         } else if (item.stock <= 5) {
-          stockBadgeHTML = `<span class="bg-amber-100 text-amber-800 text-[9px] font-bold px-2 py-0.5 rounded-full">Only ${item.stock} Left</span>`;
+          stockBadgeHTML = `<span class="bg-amber-100 text-amber-800 text-[9px] font-bold px-2 py-0.5 rounded-full">Only ${Number(item.stock)} Left</span>`;
         } else {
-          stockBadgeHTML = `<span class="bg-emerald-100 text-emerald-800 text-[9px] font-medium px-2 py-0.5 rounded-full">${item.stock} in stock</span>`;
+          stockBadgeHTML = `<span class="bg-emerald-100 text-emerald-800 text-[9px] font-medium px-2 py-0.5 rounded-full">${Number(item.stock)} in stock</span>`;
         }
 
         let newBadgeHTML = item.isNew 
@@ -1436,16 +1464,16 @@
 
         return `
         <div class="bg-blush rounded-2xl p-3 shadow-sm border border-roseBorder flex flex-col justify-between relative overflow-hidden">
-          <div onclick="openProductDetailModal('${item.id}')" class="cursor-pointer">
+          <div data-id="${safeItemId}" onclick="openProductDetailModal(this.dataset.id)" class="cursor-pointer">
             <div class="aspect-square rounded-xl bg-ivory mb-2 overflow-hidden relative border border-roseBorder/60">
-              <img src="${thumbUrl}" alt="${item.name}" class="w-full h-full object-cover ${isSoldOut ? 'opacity-60 grayscale' : ''}">
+              <img src="${safeThumbUrl}" alt="${safeItemName}" class="w-full h-full object-cover ${isSoldOut ? 'opacity-60 grayscale' : ''}">
               <div class="absolute top-2 left-2 flex flex-col gap-1 items-start z-10">
                 ${newBadgeHTML}
                 ${stockBadgeHTML}
               </div>
             </div>
-            <p class="text-[9px] uppercase tracking-wider text-rosegold font-bold mb-0.5">${shadeLabel}</p>
-            <h4 class="text-xs font-semibold leading-tight mb-1 text-deepRose line-clamp-1">${item.name}</h4>
+            <p class="text-[9px] uppercase tracking-wider text-rosegold font-bold mb-0.5">${window.escapeHtml(shadeLabel)}</p>
+            <h4 class="text-xs font-semibold leading-tight mb-1 text-deepRose line-clamp-1">${safeItemName}</h4>
             <p class="font-serif font-bold text-sm text-cocoa mb-2">SGD $${parseFloat(item.price).toFixed(2)}</p>
           </div>
 
@@ -1453,19 +1481,19 @@
             ${isSoldOut ? 
               `<div>
                 <button disabled class="w-full py-2 bg-petal/60 text-mauve rounded-xl text-xs font-medium cursor-not-allowed border border-roseBorder">Sold Out</button>
-                ${item.restockNote ? `<p class="text-[9px] text-rosegold mt-1 text-center font-medium">${item.restockNote}</p>` : ''}
+                ${item.restockNote ? `<p class="text-[9px] text-rosegold mt-1 text-center font-medium">${window.escapeHtml(item.restockNote)}</p>` : ''}
               </div>`
               : 
               (hasVariants ? 
-                `<button onclick="event.stopPropagation(); openProductDetailModal('${item.id}')" class="w-full py-2 bg-dustyRose hover:bg-deepRose text-white rounded-xl text-xs font-semibold transition-all shadow-sm">Select Shade</button>`
+                `<button data-id="${safeItemId}" onclick="event.stopPropagation(); openProductDetailModal(this.dataset.id)" class="w-full py-2 bg-dustyRose hover:bg-deepRose text-white rounded-xl text-xs font-semibold transition-all shadow-sm">Select Shade</button>`
                 :
                 (totalQtyInCart === 0 ? 
-                  `<button onclick="event.stopPropagation(); updateCart('${item.id}', 1)" class="w-full py-2 bg-dustyRose hover:bg-deepRose text-white rounded-xl text-xs font-semibold transition-all shadow-sm">Add to Bag</button>`
+                  `<button data-id="${safeItemId}" onclick="event.stopPropagation(); updateCart(this.dataset.id, 1)" class="w-full py-2 bg-dustyRose hover:bg-deepRose text-white rounded-xl text-xs font-semibold transition-all shadow-sm">Add to Bag</button>`
                   : 
                   `<div onclick="event.stopPropagation();" class="flex items-center justify-between bg-ivory rounded-xl p-1 border border-roseBorder">
-                    <button onclick="updateCart('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-blush shadow-sm text-deepRose font-bold flex items-center justify-center text-xs hover:bg-petal">-</button>
+                    <button data-id="${safeItemId}" onclick="updateCart(this.dataset.id, -1)" class="w-7 h-7 rounded-lg bg-blush shadow-sm text-deepRose font-bold flex items-center justify-center text-xs hover:bg-petal">-</button>
                     <span class="font-semibold text-xs text-cocoa">${totalQtyInCart}</span>
-                    <button onclick="updateCart('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-dustyRose hover:bg-deepRose text-white shadow-sm font-bold flex items-center justify-center text-xs">+</button>
+                    <button data-id="${safeItemId}" onclick="updateCart(this.dataset.id, 1)" class="w-7 h-7 rounded-lg bg-dustyRose hover:bg-deepRose text-white shadow-sm font-bold flex items-center justify-center text-xs">+</button>
                   </div>`
                 )
               )
@@ -1491,7 +1519,7 @@
       const galleryContainer = document.getElementById('detail-gallery');
       galleryContainer.innerHTML = galleryList.map((url, idx) => `
         <div class="snap-center shrink-0 w-full h-64 flex items-center justify-center bg-blush rounded-2xl p-2">
-          <img src="${url}" alt="${item.name} image ${idx + 1}" class="max-h-full max-w-full object-contain rounded-xl">
+          <img src="${window.escapeHtml(window.sanitizeUrl(url))}" alt="${window.escapeHtml(item.name)} image ${idx + 1}" class="max-h-full max-w-full object-contain rounded-xl">
         </div>
       `).join('');
 
@@ -1566,14 +1594,7 @@
 
     const REVIEW_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
-    function escapeReviewHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
+    
 
     function formatReviewDate(createdAt) {
       if (!createdAt) return 'Recent';
@@ -2001,25 +2022,25 @@
         const v = (typeof vObj === 'string') ? { name: vObj, hex: '#B76E79', stock: item.stock } : vObj;
         const isSelected = (window.selectedDetailVariant === v.name);
         const isOutOfStock = ((v.stock ?? 0) <= 0);
-        const safeVariantName = v.name.replace(/'/g, "\\'");
-        const hexBg = v.hex || '#B76E79';
+        const safeVariantName = window.escapeHtml(v.name);
+        const hexBg = /^#[0-9a-fA-F]{3,8}$/.test(v.hex || '') ? v.hex : '#B76E79';
 
         if (isOutOfStock) {
           return `
-            <div class="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-roseBorder bg-blush opacity-50 cursor-not-allowed text-xs relative overflow-hidden" title="${v.name} (Out of Stock)">
-              <span class="w-3.5 h-3.5 rounded-full border border-black/20" style="background-color: ${hexBg}"></span>
-              <span class="line-through text-mauve font-medium">${v.name}</span>
+            <div class="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-roseBorder bg-blush opacity-50 cursor-not-allowed text-xs relative overflow-hidden" title="${safeVariantName} (Out of Stock)">
+              <span class="w-3.5 h-3.5 rounded-full border border-black/20" style="background-color: ${window.escapeHtml(hexBg)}"></span>
+              <span class="line-through text-mauve font-medium">${safeVariantName}</span>
               <span class="text-[9px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-bold ml-1">Sold Out</span>
             </div>
           `;
         }
 
         return `
-          <button type="button" onclick="selectDetailVariant('${safeVariantName}')"
+          <button type="button" data-variant="${safeVariantName}" onclick="selectDetailVariant(this.dataset.variant)"
             class="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all border ${isSelected ? 'bg-dustyRose text-white border-dustyRose shadow-md scale-105' : 'bg-petal text-cocoa border-roseBorder hover:bg-deepRose hover:text-white'}">
-            <span class="w-3.5 h-3.5 rounded-full border border-white/40 shadow-sm flex-shrink-0" style="background-color: ${hexBg}"></span>
-            <span>${v.name}</span>
-            <span class="text-[9px] opacity-75">(${v.stock})</span>
+            <span class="w-3.5 h-3.5 rounded-full border border-white/40 shadow-sm flex-shrink-0" style="background-color: ${window.escapeHtml(hexBg)}"></span>
+            <span>${safeVariantName}</span>
+            <span class="text-[9px] opacity-75">(${Number(v.stock) || 0})</span>
           </button>
         `;
       }).join('');
@@ -2075,8 +2096,8 @@
             <span id="detail-qty-val" class="w-8 text-center font-bold text-xs text-cocoa">${window.detailModalQty}</span>
             <button onclick="changeDetailQty(1)" class="w-8 h-8 rounded-xl bg-dustyRose hover:bg-deepRose text-white shadow-sm font-bold flex items-center justify-center text-xs">+</button>
           </div>
-          <button onclick="addFromDetailModal('${item.id}')" class="flex-1 py-3.5 bg-dustyRose hover:bg-deepRose text-white rounded-2xl text-xs font-semibold shadow-md transition-all flex items-center justify-center">
-            <i class="fa-solid fa-bag-shopping mr-2 text-petal"></i> Add to Bag ${window.selectedDetailVariant ? `(${window.selectedDetailVariant})` : ''}
+          <button data-id="${window.escapeHtml(item.id)}" onclick="addFromDetailModal(this.dataset.id)" class="flex-1 py-3.5 bg-dustyRose hover:bg-deepRose text-white rounded-2xl text-xs font-semibold shadow-md transition-all flex items-center justify-center">
+            <i class="fa-solid fa-bag-shopping mr-2 text-petal"></i> Add to Bag ${window.selectedDetailVariant ? `(${window.escapeHtml(window.selectedDetailVariant)})` : ''}
           </button>
         </div>
       `;
@@ -2359,20 +2380,20 @@
         if (!item) return '';
         const qty = window.appState.cart[cartKey];
         const displayShade = variant ? `Shade: ${variant}` : (item.shade || item.category);
-        const safeCartKey = cartKey.replace(/'/g, "\\'");
+        const safeCartKey = window.escapeHtml(cartKey);
 
         return `
         <div class="flex items-center space-x-3 bg-blush p-2.5 rounded-xl border border-roseBorder shadow-sm">
-          <img src="${getProductThumbnail(item)}" class="w-14 h-14 rounded-lg object-cover bg-ivory border border-roseBorder flex-shrink-0">
+          <img src="${window.escapeHtml(window.sanitizeUrl(getProductThumbnail(item)))}" class="w-14 h-14 rounded-lg object-cover bg-ivory border border-roseBorder flex-shrink-0">
           <div class="flex-grow">
-            <h5 class="text-xs font-semibold text-deepRose line-clamp-1">${item.name}</h5>
-            <p class="text-[10px] text-mauve mb-0.5">${displayShade}</p>
+            <h5 class="text-xs font-semibold text-deepRose line-clamp-1">${window.escapeHtml(item.name)}</h5>
+            <p class="text-[10px] text-mauve mb-0.5">${window.escapeHtml(displayShade)}</p>
             <p class="font-serif text-xs font-bold text-rosegold">SGD $${parseFloat(item.price).toFixed(2)}</p>
           </div>
           <div class="flex flex-col items-center border border-roseBorder rounded-lg overflow-hidden bg-ivory">
-            <button onclick="updateCart('${safeCartKey}', 1)" class="w-7 h-5 text-deepRose hover:bg-petal flex justify-center items-center text-[10px]"><i class="fa-solid fa-plus"></i></button>
+            <button data-cart-key="${safeCartKey}" onclick="updateCart(this.dataset.cartKey, 1)" class="w-7 h-5 text-deepRose hover:bg-petal flex justify-center items-center text-[10px]"><i class="fa-solid fa-plus"></i></button>
             <span class="w-7 h-5 flex justify-center items-center text-xs font-semibold border-y border-roseBorder bg-white text-cocoa">${qty}</span>
-            <button onclick="updateCart('${safeCartKey}', -1)" class="w-7 h-5 text-deepRose hover:bg-petal flex justify-center items-center text-[10px]"><i class="fa-solid fa-minus"></i></button>
+            <button data-cart-key="${safeCartKey}" onclick="updateCart(this.dataset.cartKey, -1)" class="w-7 h-5 text-deepRose hover:bg-petal flex justify-center items-center text-[10px]"><i class="fa-solid fa-minus"></i></button>
           </div>
         </div>
         `;
@@ -2542,24 +2563,25 @@
         const statusColor = isPaid ? 'text-green-600 bg-green-50 border-green-200' : 'text-amber-600 bg-amber-50 border-amber-200';
         
         let itemsHtml = (order.items || []).map(item => 
-            `<p class="text-[10px] text-mauve">• ${item.quantity}x ${item.name} (${item.shade})</p>`
+            `<p class="text-[10px] text-mauve">• ${Number(item.quantity) || 0}x ${window.escapeHtml(item.name)} (${window.escapeHtml(item.shade)})</p>`
         ).join('');
+        const safeOrderId = window.escapeHtml(order.id);
 
         return `
             <div class="border border-roseBorder rounded-xl p-3 bg-ivory mb-3 shadow-sm">
                 <div class="flex justify-between items-start mb-2">
                     <div>
-                        <h4 class="font-bold text-xs text-deepRose">${order.customerName}</h4>
-                        <p class="text-[10px] text-mauve"><i class="fa-solid fa-phone mr-1 text-rosegold"></i> ${order.customerPhone}</p>
+                        <h4 class="font-bold text-xs text-deepRose">${window.escapeHtml(order.customerName)}</h4>
+                        <p class="text-[10px] text-mauve"><i class="fa-solid fa-phone mr-1 text-rosegold"></i> ${window.escapeHtml(order.customerPhone)}</p>
                     </div>
-                    <span class="text-[9px] font-bold px-2 py-1 rounded-full border ${statusColor}">${order.status}</span>
+                    <span class="text-[9px] font-bold px-2 py-1 rounded-full border ${statusColor}">${window.escapeHtml(order.status)}</span>
                 </div>
                 
                 <div class="mb-2">
-                    <p class="text-[10px] font-semibold text-cocoa">Fulfillment: ${order.fulfillmentType}</p>
+                    <p class="text-[10px] font-semibold text-cocoa">Fulfillment: ${window.escapeHtml(order.fulfillmentType)}</p>
                     ${order.fulfillmentType === 'Delivery' 
-                        ? `<p class="text-[10px] text-mauve line-clamp-2">${order.address}</p>`
-                        : `<p class="text-[10px] text-mauve">${order.pickupLocation} | ${order.pickupDate} @ ${order.pickupTime}</p>`
+                        ? `<p class="text-[10px] text-mauve line-clamp-2">${window.escapeHtml(order.address)}</p>`
+                        : `<p class="text-[10px] text-mauve">${window.escapeHtml(order.pickupLocation)} | ${window.escapeHtml(order.pickupDate)} @ ${window.escapeHtml(order.pickupTime)}</p>`
                     }
                 </div>
 
@@ -2575,7 +2597,7 @@
 
                 <div class="flex space-x-2 pt-2 border-t border-roseBorder">
                     ${!isPaid ? `
-                    <button onclick="markOrderPaid('${order.id}')" class="flex-1 bg-dustyRose text-white py-2 rounded-lg text-[10px] font-medium shadow-sm hover:bg-deepRose transition-all flex items-center justify-center">
+                    <button data-order-id="${safeOrderId}" onclick="markOrderPaid(this.dataset.orderId)" class="flex-1 bg-dustyRose text-white py-2 rounded-lg text-[10px] font-medium shadow-sm hover:bg-deepRose transition-all flex items-center justify-center">
                         <i class="fa-solid fa-check-double mr-1 text-petal"></i> Mark Paid & Deduct Stock
                     </button>
                     ` : `
@@ -2583,7 +2605,7 @@
                         <i class="fa-solid fa-check mr-1 text-green-600"></i> Stock Deducted & Completed
                     </button>
                     `}
-                    <button onclick="deleteOrder('${order.id}')" class="px-3 bg-red-50 text-red-600 hover:bg-red-100 py-2 rounded-lg text-[11px] font-medium transition-all" title="Delete Order Record">
+                    <button data-order-id="${safeOrderId}" onclick="deleteOrder(this.dataset.orderId)" class="px-3 bg-red-50 text-red-600 hover:bg-red-100 py-2 rounded-lg text-[11px] font-medium transition-all" title="Delete Order Record">
                         <i class="fa-solid fa-trash"></i>
                     </button>
                 </div>
@@ -3065,8 +3087,8 @@ window.adminReviewFilter = 'all';
       container.innerHTML = window.appState.faqs.map((faq, idx) => `
         <div class="p-2.5 bg-ivory border border-roseBorder rounded-xl flex justify-between items-start text-xs">
           <div>
-            <strong class="block text-deepRose font-semibold">${faq.q}</strong>
-            <p class="text-mauve text-[11px]">${faq.a}</p>
+            <strong class="block text-deepRose font-semibold">${window.escapeHtml(faq.q)}</strong>
+            <p class="text-mauve text-[11px]">${window.escapeHtml(faq.a)}</p>
           </div>
           <div class="flex space-x-1 ml-2 flex-shrink-0">
             <button onclick="openFaqModal(${idx})" class="p-1 text-dustyRose hover:text-deepRose"><i class="fa-solid fa-pen"></i></button>
@@ -3121,15 +3143,18 @@ window.adminReviewFilter = 'all';
 
     function renderAdminCategories() {
       const container = document.getElementById('admin-categories-list');
-      container.innerHTML = window.appState.categories.map(cat => `
+      container.innerHTML = window.appState.categories.map(cat => {
+        const safeCat = window.escapeHtml(cat);
+        return `
         <div class="flex justify-between items-center p-2 bg-ivory border border-roseBorder rounded-xl text-xs">
-          <span class="font-medium text-cocoa">${cat}</span>
+          <span class="font-medium text-cocoa">${safeCat}</span>
           <div class="flex space-x-1">
-            <button onclick="renameCategory('${cat}')" class="p-1 text-dustyRose hover:text-deepRose"><i class="fa-solid fa-pen"></i></button>
-            <button onclick="deleteCategory('${cat}')" class="p-1 text-red-600 hover:text-red-700"><i class="fa-solid fa-trash"></i></button>
+            <button data-cat="${safeCat}" onclick="renameCategory(this.dataset.cat)" class="p-1 text-dustyRose hover:text-deepRose"><i class="fa-solid fa-pen"></i></button>
+            <button data-cat="${safeCat}" onclick="deleteCategory(this.dataset.cat)" class="p-1 text-red-600 hover:text-red-700"><i class="fa-solid fa-trash"></i></button>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     window.addNewCategory = function() {
@@ -3183,29 +3208,32 @@ window.adminReviewFilter = 'all';
 
     function renderAdminItems() {
       const container = document.getElementById('admin-product-list');
-      container.innerHTML = window.appState.inventory.map(item => `
+      container.innerHTML = window.appState.inventory.map(item => {
+        const safeItemId = window.escapeHtml(item.id);
+        return `
         <div class="flex items-center justify-between p-2.5 border border-roseBorder rounded-xl bg-ivory text-xs">
           <div class="flex items-center space-x-2.5">
-            <img src="${getProductThumbnail(item)}" class="w-10 h-10 rounded-lg bg-blush border border-roseBorder object-cover flex-shrink-0">
+            <img src="${window.escapeHtml(window.sanitizeUrl(getProductThumbnail(item)))}" class="w-10 h-10 rounded-lg bg-blush border border-roseBorder object-cover flex-shrink-0">
             <div>
               <p class="font-bold text-deepRose line-clamp-1 flex items-center gap-1">
-                ${item.name}
+                ${window.escapeHtml(item.name)}
                 ${item.isNew ? '<span class="bg-rosegold text-white text-[8px] font-bold px-1.5 py-0.2 rounded-full uppercase">NEW!</span>' : ''}
               </p>
-              <p class="text-[10px] text-mauve">${item.category} • ${item.shade || 'No Shade'} • Stock: <span class="${item.stock <= 0 ? 'text-red-600 font-bold' : ''}">${item.stock}</span></p>
+              <p class="text-[10px] text-mauve">${window.escapeHtml(item.category)} • ${window.escapeHtml(item.shade || 'No Shade')} • Stock: <span class="${item.stock <= 0 ? 'text-red-600 font-bold' : ''}">${Number(item.stock) || 0}</span></p>
             </div>
           </div>
           <div class="flex space-x-1 flex-shrink-0">
-            <button onclick="editItem('${item.id}')" class="w-7 h-7 rounded-lg bg-blush border border-roseBorder text-dustyRose hover:text-deepRose flex items-center justify-center"><i class="fa-solid fa-pen text-[10px]"></i></button>
-            <button onclick="deleteItem('${item.id}')" class="w-7 h-7 rounded-lg bg-blush border border-roseBorder text-red-600 hover:text-red-700 flex items-center justify-center"><i class="fa-solid fa-trash text-[10px]"></i></button>
+            <button data-id="${safeItemId}" onclick="editItem(this.dataset.id)" class="w-7 h-7 rounded-lg bg-blush border border-roseBorder text-dustyRose hover:text-deepRose flex items-center justify-center"><i class="fa-solid fa-pen text-[10px]"></i></button>
+            <button data-id="${safeItemId}" onclick="deleteItem(this.dataset.id)" class="w-7 h-7 rounded-lg bg-blush border border-roseBorder text-red-600 hover:text-red-700 flex items-center justify-center"><i class="fa-solid fa-trash text-[10px]"></i></button>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function populateCategoryDropdown() {
       const select = document.getElementById('item-category');
-      select.innerHTML = window.appState.categories.map(c => `<option value="${c}">${c}</option>`).join('');
+      select.innerHTML = window.appState.categories.map(c => `<option value="${window.escapeHtml(c)}">${window.escapeHtml(c)}</option>`).join('');
     }
 
     window.openAddItemModal = function() {
@@ -3286,7 +3314,7 @@ window.adminReviewFilter = 'all';
       container.classList.remove('hidden');
       container.innerHTML = urls.map((url, idx) => `
         <div class="relative w-12 h-12 rounded-lg border bg-white overflow-hidden group">
-          <img src="${url}" class="w-full h-full object-cover">
+          <img src="${window.escapeHtml(window.sanitizeUrl(url))}" class="w-full h-full object-cover">
           <span class="absolute top-0 left-0 bg-deepRose/85 text-white text-[8px] px-1 rounded-br font-bold">${idx + 1}</span>
           <button type="button" onclick="removeSingleProductImage(${idx})" class="absolute top-0 right-0 bg-red-600 text-white text-[10px] w-4 h-4 flex items-center justify-center rounded-bl font-bold hover:bg-red-700 z-10" title="Remove image">&times;</button>
         </div>
