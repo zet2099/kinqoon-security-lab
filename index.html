@@ -850,8 +850,9 @@
   </div>
 
   <script type="module">
+    
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot, updateDoc, collection, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot, updateDoc, collection, addDoc, deleteDoc, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
     const firebaseConfig = {
@@ -1085,29 +1086,7 @@
           }
         });
 
-        onSnapshot(collection(db, "orders"), (snapshot) => {
-          const orders = [];
-          snapshot.forEach(doc => {
-            orders.push({ id: doc.id, ...doc.data() });
-          });
-          window.appState.orders = orders;
-          renderAdminOrders();
-        });
-
-        onSnapshot(collection(db, "reviews"), (snapshot) => {
-          const reviews = [];
-          snapshot.forEach(doc => {
-            reviews.push({ id: doc.id, ...doc.data() });
-          });
-          window.appState.reviews = reviews;
-          if (window.activeDetailItemId) {
-            renderProductReviews(window.activeDetailItemId);
-          }
-          renderAdminReviews();
-          renderStoreReviews();
-        });
-
-      } catch (err) {
+        } catch (err) {
         console.error("Firebase Initialization Error:", err);
         showToast("Error connecting to Firebase storage", "error");
       }
@@ -1752,7 +1731,7 @@
 
       try {
         let verifiedBuyer = false;
-        if (orderIdInput) {
+        if (orderIdInput && auth.currentUser) {
           const matchedInState = (window.appState.orders || []).some(o => o.id === orderIdInput);
           if (matchedInState) {
             verifiedBuyer = true;
@@ -2805,10 +2784,44 @@ window.adminReviewFilter = 'all';
     };
 
 
+    let unsubscribeOrders = null;
+    let unsubscribeReviews = null;
+
     onAuthStateChanged(auth, (user) => {
-      const adminView = document.getElementById('view-admin');
-      if (!user && adminView && !adminView.classList.contains('hidden')) {
-        navTo('home');
+      if (unsubscribeOrders) { unsubscribeOrders(); unsubscribeOrders = null; }
+      if (unsubscribeReviews) { unsubscribeReviews(); unsubscribeReviews = null; }
+
+      if (user) {
+        unsubscribeOrders = onSnapshot(collection(db, "orders"), (snapshot) => {
+          const orders = [];
+          snapshot.forEach(doc => orders.push({ id: doc.id, ...doc.data() }));
+          window.appState.orders = orders;
+          renderAdminOrders();
+        }, (err) => console.error("Orders listener error:", err));
+
+        unsubscribeReviews = onSnapshot(collection(db, "reviews"), (snapshot) => {
+          const reviews = [];
+          snapshot.forEach(doc => reviews.push({ id: doc.id, ...doc.data() }));
+          window.appState.reviews = reviews;
+          if (window.activeDetailItemId) renderProductReviews(window.activeDetailItemId);
+          renderAdminReviews();
+          renderStoreReviews();
+        }, (err) => console.error("Reviews listener error:", err));
+      } else {
+        window.appState.orders = [];
+        const publicReviewsQuery = query(collection(db, "reviews"), where("approved", "==", true));
+        unsubscribeReviews = onSnapshot(publicReviewsQuery, (snapshot) => {
+          const reviews = [];
+          snapshot.forEach(doc => reviews.push({ id: doc.id, ...doc.data() }));
+          window.appState.reviews = reviews;
+          if (window.activeDetailItemId) renderProductReviews(window.activeDetailItemId);
+          renderStoreReviews();
+        }, (err) => console.error("Public reviews listener error:", err));
+
+        const adminView = document.getElementById('view-admin');
+        if (adminView && !adminView.classList.contains('hidden')) {
+          navTo('home');
+        }
       }
     });
 
